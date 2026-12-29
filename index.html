@@ -404,7 +404,15 @@
       state.beat = 0;
       state.t = 0;
       els.song.currentTime = 0;
-      els.song.play();
+      var playP = els.song.play();
+      if (playP && playP.catch) {
+        playP.catch(function () {
+          songOn = false;
+          state.playing = false;
+          els.subtitle.textContent = 'SONG DID NOT START · TAP PLAY SONG AGAIN';
+          setPlayText();
+        });
+      }
       setPlayText();
     });
     els.song.addEventListener('ended', function () {
@@ -453,8 +461,9 @@
     if (lastTs === null) lastTs = ts;
     var dt = Math.min(ts - lastTs, 100);
     lastTs = ts;
-    if (songOn && !els.song.paused) {
-      // Follow the song's playback position so each beat lands on the music.
+    if (songOn) {
+      // While a song is loaded, only the song drives beats and clave. Paused means silent.
+      if (els.song.paused) { draw(); requestAnimationFrame(frame); return; }
       var sPos = els.song.currentTime * 1000 - SONG_OFFSET_MS;
       var sBeat = 60000 / SONG_BPM;
       var cnt = Math.floor(sPos / sBeat);
