@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KLSS Dance Academy · 01a Basic Step</title>
+<meta name="claude:search" content="Interactive Salsa On1 basic step animation for KLSS Dance Academy. Shows an 8-count weight-transfer back view with step circles, beat indicator, adjustable BPM and synthesized clave sound. Also called salsa basic step, 01a, on1 basic.">
+<style>
+  :root { --coral:#d94a44; --card:#050505; --line:#141414; --muted:#8a8a8a; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:#000; color:#fff; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
+  body { min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:16px 12px 24px; }
+  .app { width:100%; max-width:920px; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  header { padding:16px 18px 10px; }
+  .brand { color:var(--coral); font-weight:700; letter-spacing:3px; font-size:12px; text-transform:uppercase; }
+  h1 { margin:6px 0 2px; font-size:22px; font-weight:800; letter-spacing:1px; }
+  .sub { color:var(--muted); font-size:12px; letter-spacing:2px; text-transform:uppercase; }
+  canvas { width:100%; height:420px; display:block; background:#000; touch-action:manipulation; }
+  .beats { display:grid; grid-template-columns:repeat(8,1fr); gap:6px; padding:12px 14px 6px; }
+  .beat { padding:12px 0; text-align:center; font-size:20px; font-weight:800; background:#0c0c0c; border:1px solid #1f1f1f; border-radius:10px; color:#bdbdbd; cursor:pointer; font-family:inherit; }
+  .beat.hold { font-size:16px; color:#8a8a8a; }
+  .beat.active { background:var(--coral); border-color:var(--coral); color:#000; }
+  .controls { padding:12px 14px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; border-top:1px solid var(--line); }
+  button { background:#111; color:#fff; border:1px solid #2a2a2a; border-radius:8px; padding:9px 14px; font-size:14px; cursor:pointer; font-family:inherit; }
+  button.on { border-color:var(--coral); color:var(--coral); }
+  button:focus-visible, .beat:focus-visible, input:focus-visible { outline:2px solid var(--coral); outline-offset:2px; }
+  .bpm { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px; margin-left:auto; }
+  input[type=range] { accent-color:var(--coral); width:140px; }
+  .hint { color:#555; font-size:11px; padding:0 14px 12px; }
+  .showui { position:fixed; right:14px; bottom:14px; display:none; background:#0c0c0c; border:1px solid var(--coral); color:var(--coral); border-radius:999px; padding:8px 14px; font-size:12px; letter-spacing:1px; }
+  body.hideui { padding:0; }
+  body.hideui header, body.hideui .beats, body.hideui .controls, body.hideui .hint { display:none; }
+  body.hideui .app { border:none; border-radius:0; max-width:none; }
+  body.hideui .showui { display:block; }
+  @media (max-width:560px) { .beat { font-size:16px; padding:10px 0; } .bpm { margin-left:0; width:100%; } input[type=range] { flex:1; width:auto; } }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header>
+    <div class="brand">KLSS DANCE ACADEMY</div>
+    <h1>01a / BASIC STEP</h1>
+    <div class="sub" id="subtitle">ELEVATED VIEW · LEADER</div>
+  </header>
+  <canvas id="stage" aria-label="Animated Salsa On1 basic step, back view"></canvas>
+  <div class="beats" id="beats"></div>
+  <div class="controls">
+    <button id="playBtn" type="button">Pause</button>
+    <button id="stepBtn" type="button">Step</button>
+    <button id="roleBtn" type="button">Role: Leader</button>
+    <button id="audioBtn" type="button" class="on">Clave: On</button>
+    <button id="hideBtn" type="button">Hide UI</button>
+    <label class="bpm">BPM <input type="range" id="bpm" min="60" max="180" value="100"> <span id="bpmVal">100</span></label>
+  </div>
+  <div class="hint">Press H or double-tap the canvas to hide the UI.</div>
+</div>
+<button class="showui" id="showBtn" type="button">Show UI</button>
+
+<script>
+(function () {
+  'use strict';
+
+  var COLOR_CORAL = '#d94a44';
+  var COLOR_GREY = '#7a7a7a';
+
+  // Floor step circles and per-beat foot placement (beats 1..8, index 0..7).
+  // Leader: back view, -x is left, +x is right, -y is forward, +y is back.
+  var ROLES = {
+    leader: {
+      label: 'Leader',
+      circles: [
+        { id: 'p1', x: -14, y: -56, text: '1' },
+        { id: 'p2', x: 14,  y: 0,   text: '2/7' },
+        { id: 'p3', x: -14, y: 0,   text: '3/6' },
+        { id: 'p5', x: 14,  y: 56,  text: '5' }
+      ],
+      LF: ['p1', 'p3', 'p3', 'p3', 'p3', 'p3', 'p3', 'p1'],
+      RF: ['p2', 'p2', 'p2', 'p2', 'p5', 'p2', 'p2', 'p2'],
+      W:  ['L',  'R',  'L',  'L',  'R',  'L',  'R',  'R']
+    },
+    follower: {
+      label: 'Follower',
+      circles: [
+        { id: 'q1', x: 14,  y: 56,  text: '1' },
+        { id: 'q2', x: -14, y: 0,   text: '2/7' },
+        { id: 'q3', x: 14,  y: 0,   text: '3/6' },
+        { id: 'q5', x: -14, y: -56, text: '5' }
+      ],
+      LF: ['q2', 'q2', 'q2', 'q2', 'q5', 'q2', 'q2', 'q2'],
+      RF: ['q1', 'q1', 'q3', 'q3', 'q3', 'q3', 'q3', 'q1'],
+      W:  ['R',  'L',  'R',  'R',  'L',  'R',  'L',  'L']
+    }
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var canvas = $('stage');
+  var ctx = canvas.getContext('2d');
+  var els = {
+    subtitle: $('subtitle'), beats: $('beats'), play: $('playBtn'), step: $('stepBtn'),
+    role: $('roleBtn'), audio: $('audioBtn'), hide: $('hideBtn'), show: $('showBtn'),
+    bpm: $('bpm'), bpmVal: $('bpmVal')
+  };
+
+  var state = { role: 'leader', playing: true, bpm: 100, beat: 0, t: 0, audio: true };
+  var W = 380, H = 420, DPR = 1;
+  var userGestured = false;
+  var audioCtx = null, noiseBuf = null;
+  var beatBtns = [];
+  var lastTs = null, renderedBeat = -1, lastCssW = 0, lastTap = 0;
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  // Weight and feet land by 55% of the beat (ease-out), so every step arrives on its count.
+  function ease(p) { var q = Math.min(1, p / 0.55); return 1 - Math.pow(1 - q, 3); }
+  function circleOf(role, id) {
+    var list = ROLES[role].circles;
+    for (var i = 0; i < list.length; i++) { if (list[i].id === id) return list[i]; }
+    return list[0];
+  }
+
+  // ---------- Canvas sizing ----------
+  function resize() {
+    var rect = canvas.getBoundingClientRect();
+    W = rect.width >= 300 ? rect.width : 380;
+    H = 420;
+    DPR = window.devicePixelRatio || 1;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    lastCssW = rect.width;
+  }
+
+  // ---------- Audio (synthesized clave, guarded) ----------
+  function ensureAudio() {
+    if (!userGestured) return null;
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        audioCtx = new AC();
+        var len = Math.max(1, Math.floor(audioCtx.sampleRate * 0.01));
+        noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        var d = noiseBuf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (audioCtx.state === 'suspended' && audioCtx.resume) {
+        audioCtx.resume().catch(function () {});
+      }
+      return audioCtx;
+    } catch (e) { return null; }
+  }
+
+  function clave(level) {
+    if (!state.audio) return;
+    var ac = ensureAudio();
+    if (!ac) return;
+    try {
+      var t = ac.currentTime;
+      // Crack: ~10 ms bandpassed noise around 3.1 kHz
+      var src = ac.createBufferSource();
+      src.buffer = noiseBuf;
+      var bp = ac.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 3100; bp.Q.value = 8;
+      var g1 = ac.createGain();
+      g1.gain.setValueAtTime(level * 0.9, t);
+      g1.gain.exponentialRampToValueAtTime(0.0001, t + 0.012);
+      src.connect(bp); bp.connect(g1); g1.connect(ac.destination);
+      src.start(t); src.stop(t + 0.012);
+      // Wood body: sine at 2.18 kHz plus triangle overtone at 2.52 kHz, decaying over ~40 ms
+      var o1 = ac.createOscillator(); o1.type = 'sine'; o1.frequency.value = 2180;
+      var o2 = ac.createOscillator(); o2.type = 'triangle'; o2.frequency.value = 2520;
+      var g2 = ac.createGain();
+      g2.gain.setValueAtTime(level * 0.5, t);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+      o1.connect(g2); o2.connect(g2); g2.connect(ac.destination);
+      o1.start(t); o2.start(t); o1.stop(t + 0.048); o2.stop(t + 0.048);
+    } catch (e) { /* audio failure never stops the animation */ }
+  }
+
+  function levelFor(i) {
+    if (i === 0) return 1;
+    if (i === 4) return 0.75;
+    if (i === 3 || i === 7) return 0.3;
+    return 0.55;
+  }
+
+  function advance() {
+    state.beat = (state.beat + 1) % 8;
+    clave(levelFor(state.beat));
+  }
+
+  // ---------- Drawing ----------
+  function draw() {
+    var R = ROLES[state.role];
+    var n = state.beat;
+    var prev = (n + 7) % 8;
+    var beatMs = 60000 / state.bpm;
+    var p = state.playing ? Math.min(1, state.t / beatMs) : 1;
+    var e = ease(p);
+
+    var curL = circleOf(state.role, R.LF[n]), curR = circleOf(state.role, R.RF[n]);
+    var prvL = circleOf(state.role, R.LF[prev]), prvR = circleOf(state.role, R.RF[prev]);
+    var L = { x: lerp(prvL.x, curL.x, e), y: lerp(prvL.y, curL.y, e) };
+    var Rf = { x: lerp(prvR.x, curR.x, e), y: lerp(prvR.y, curR.y, e) };
+    var liftL = prvL.id !== curL.id ? 10 * Math.sin(e * Math.PI) : 0;
+    var liftR = prvR.id !== curR.id ? 10 * Math.sin(e * Math.PI) : 0;
+
+    var weight = R.W[n];
+    var weightId = weight === 'L' ? R.LF[n] : R.RF[n];
+    var wp = weight === 'L' ? L : Rf;
+    var mid = { x: (L.x + Rf.x) / 2, y: (L.y + Rf.y) / 2 };
+    var hipW = { x: lerp(mid.x, wp.x, 0.6), y: lerp(mid.y, wp.y, 0.6) };
+
+    var cx = W / 2, cy = H * 0.56;
+    var s = Math.min(W / 200, H / 190);
+    function X(x) { return cx + x * s; }
+    function Y(y) { return cy + y * s * 0.45; }
+    var figH = 80 * s, legH = figH * 0.5;
+    var hr = Math.max(14, Math.min(24, s * 9));
+
+    // Background
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+
+    // Outer floor ellipse
+    var rx = Math.min(100 * s, W * 0.46), ry = rx * 0.45;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Floor step circles (rings only; numbers drawn in the final pass)
+    for (var i = 0; i < R.circles.length; i++) {
+      var c = R.circles[i];
+      var active = c.id === weightId;
+      ctx.beginPath();
+      ctx.arc(X(c.x), Y(c.y), hr, 0, Math.PI * 2);
+      if (active) {
+        ctx.fillStyle = 'rgba(217,74,68,0.22)';
+        ctx.fill();
+        ctx.strokeStyle = COLOR_CORAL;
+        ctx.lineWidth = 2.5;
+      } else {
+        ctx.fillStyle = 'rgba(0,0,0,0.7)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+        ctx.lineWidth = 1.5;
+      }
+      ctx.stroke();
+    }
+
+    // Feet and hips
+    var hipX = X(hipW.x), hipY = Y(hipW.y) - legH;
+    var hips = { L: { x: hipX - 5, y: hipY }, R: { x: hipX + 5, y: hipY } };
+    var floor = { L: { x: X(L.x), y: Y(L.y) }, R: { x: X(Rf.x), y: Y(Rf.y) } };
+    var feet = {
+      L: { x: floor.L.x, y: floor.L.y - liftL },
+      R: { x: floor.R.x, y: floor.R.y - liftR }
+    };
+
+    function drawLeg(f, isWeight) {
+      var h = hips[f], ft = feet[f];
+      var kneeX = (h.x + ft.x) / 2;
+      var kneeY = (h.y + ft.y) / 2 - (isWeight ? 0 : 6);
+      ctx.beginPath();
+      ctx.moveTo(h.x, h.y);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(ft.x, ft.y);
+      ctx.strokeStyle = isWeight ? COLOR_CORAL : COLOR_GREY;
+      ctx.lineWidth = Math.max(3, s * 2.4);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    }
+
+    var freeFoot = weight === 'L' ? 'R' : 'L';
+    drawLeg(freeFoot, false);
+    drawLeg(weight, true);
+
+    // Contact ring under the weight-bearing foot
+    var wf = floor[weight];
+    ctx.beginPath();
+    ctx.ellipse(wf.x, wf.y, 9, 4, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(217,74,68,0.7)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Torso, head, arms (back view, narrow)
+    var neck = { x: hipX, y: hipY - figH * 0.32 };
+    var bodyW = Math.max(3, s * 2.4);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = bodyW;
+    ctx.beginPath();
+    ctx.moveTo(hipX, hipY);
+    ctx.lineTo(neck.x, neck.y);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(neck.x, neck.y - figH * 0.1, figH * 0.08, 0, Math.PI * 2);
+    ctx.stroke();
+
+    var shL = { x: neck.x - figH * 0.08, y: neck.y + figH * 0.04 };
+    var shR = { x: neck.x + figH * 0.08, y: neck.y + figH * 0.04 };
+    ctx.lineWidth = bodyW * 0.8;
+    ctx.beginPath();
+    ctx.moveTo(shL.x, shL.y);
+    ctx.lineTo(shL.x - figH * 0.06, shL.y + figH * 0.2);
+    ctx.moveTo(shR.x, shR.y);
+    ctx.lineTo(shR.x + figH * 0.06, shR.y + figH * 0.2);
+    ctx.stroke();
+
+    // Final pass: bold white step numbers above the legs
+    for (var j = 0; j < R.circles.length; j++) {
+      var cc = R.circles[j];
+      ctx.font = '700 ' + Math.round(hr * 0.9) + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cc.text, X(cc.x), Y(cc.y));
+    }
+
+    // Watermark (inside the draw loop so it survives Hide UI)
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    var hasLS = ('letterSpacing' in ctx);
+    ctx.font = '700 22px system-ui, -apple-system, sans-serif';
+    if (hasLS) ctx.letterSpacing = '4px';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.fillText('BACK VIEW', W / 2, H - 28);
+    ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+    if (hasLS) ctx.letterSpacing = '2px';
+    ctx.fillStyle = 'rgba(217, 74, 68, 0.45)';
+    ctx.fillText('KLSS DANCE ACADEMY', W / 2, H - 10);
+    if (hasLS) ctx.letterSpacing = '0px';
+  }
+
+  // ---------- Beat row & UI ----------
+  function syncBeatRow() {
+    for (var i = 0; i < beatBtns.length; i++) {
+      beatBtns[i].classList.toggle('active', i === state.beat);
+    }
+  }
+
+  function setPlayText() { els.play.textContent = state.playing ? 'Pause' : 'Play'; }
+
+  function setRoleUI() {
+    els.role.textContent = 'Role: ' + ROLES[state.role].label;
+    els.subtitle.textContent = 'ELEVATED VIEW · ' + ROLES[state.role].label.toUpperCase();
+  }
+
+  function toggleHide() {
+    document.body.classList.toggle('hideui');
+    resize();
+  }
+
+  function buildBeats() {
+    for (var i = 0; i < 8; i++) {
+      (function (idx) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'beat' + ((idx === 3 || idx === 7) ? ' hold' : '');
+        b.textContent = String(idx + 1);
+        b.setAttribute('aria-label', 'Beat ' + (idx + 1));
+        b.addEventListener('click', function () {
+          state.beat = idx;
+          state.t = 0;
+          syncBeatRow();
+        });
+        els.beats.appendChild(b);
+        beatBtns.push(b);
+      })(i);
+    }
+  }
+
+  function bindUI() {
+    els.play.addEventListener('click', function () {
+      state.playing = !state.playing;
+      state.t = 0;
+      setPlayText();
+    });
+    els.step.addEventListener('click', function () {
+      state.playing = false;
+      setPlayText();
+      state.t = 0;
+      advance();
+      syncBeatRow();
+    });
+    els.role.addEventListener('click', function () {
+      state.role = state.role === 'leader' ? 'follower' : 'leader';
+      setRoleUI();
+    });
+    els.audio.addEventListener('click', function () {
+      state.audio = !state.audio;
+      els.audio.textContent = 'Clave: ' + (state.audio ? 'On' : 'Off');
+      els.audio.classList.toggle('on', state.audio);
+    });
+    els.hide.addEventListener('click', toggleHide);
+    els.show.addEventListener('click', toggleHide);
+    els.bpm.addEventListener('input', function () {
+      state.bpm = parseInt(els.bpm.value, 10) || 100;
+      els.bpmVal.textContent = String(state.bpm);
+    });
+    document.addEventListener('keydown', function (ev) {
+      userGestured = true;
+      var tag = (ev.target && ev.target.tagName) || '';
+      if ((ev.key === 'h' || ev.key === 'H') && tag !== 'INPUT') toggleHide();
+    });
+    document.addEventListener('pointerdown', function () { userGestured = true; });
+    canvas.addEventListener('pointerup', function () {
+      var now = Date.now();
+      if (now - lastTap < 320) { toggleHide(); lastTap = 0; }
+      else { lastTap = now; }
+    });
+  }
+
+  // ---------- Loop ----------
+  function frame(ts) {
+    if (lastTs === null) lastTs = ts;
+    var dt = Math.min(ts - lastTs, 100);
+    lastTs = ts;
+    if (state.playing) {
+      state.t += dt;
+      var beatMs = 60000 / state.bpm;
+      while (state.t >= beatMs) {
+        state.t -= beatMs;
+        advance();
+      }
+    }
+    var cssW = canvas.getBoundingClientRect().width;
+    if (Math.abs(cssW - lastCssW) > 0.5) resize();
+    if (renderedBeat !== state.beat) { renderedBeat = state.beat; syncBeatRow(); }
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- Init ----------
+  function init() {
+    buildBeats();
+    bindUI();
+    setRoleUI();
+    setPlayText();
+    resize();
+    syncBeatRow();
+    draw();
+  }
+
+  init();
+  window.addEventListener('resize', function () { resize(); draw(); });
+  window.addEventListener('load', function () { resize(); draw(); });
+  document.addEventListener('DOMContentLoaded', function () { resize(); draw(); });
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
