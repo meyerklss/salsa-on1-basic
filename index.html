@@ -49,6 +49,7 @@
   <canvas id="stage" aria-label="Animated Salsa On1 basic step, back view"></canvas>
   <div class="beats" id="beats"></div>
   <div class="controls">
+    <button id="songBtn" type="button">Play song</button>
     <button id="playBtn" type="button">Pause</button>
     <button id="stepBtn" type="button">Step</button>
     <button id="roleBtn" type="button">Role: Leader</button>
@@ -57,6 +58,8 @@
     <label class="bpm">Slide to change BPM <input type="range" id="bpm" min="60" max="180" value="100"> <span id="bpmVal">100</span></label>
   </div>
   <div class="hint">Press H or double-tap the canvas to hide the UI.</div>
+  <div class="hint">Music: "Salsa Serenade" by Justin Allan Arnold / IFNESS · licensed CC BY 4.0 · <a href="https://www.ifnessfreemusic.com" target="_blank" rel="noopener" style="color:inherit">ifnessfreemusic.com</a></div>
+  <audio id="song" src="salsa-serenade.mp3" preload="auto"></audio>
 </div>
 <button class="showui" id="showBtn" type="button">Show UI</button>
 
@@ -101,6 +104,7 @@
   var ctx = canvas.getContext('2d');
   var els = {
     subtitle: $('subtitle'), beats: $('beats'), play: $('playBtn'), step: $('stepBtn'),
+    songBtn: $('songBtn'), song: $('song'),
     role: $('roleBtn'), audio: $('audioBtn'), hide: $('hideBtn'), show: $('showBtn'),
     bpm: $('bpm'), bpmVal: $('bpmVal')
   };
@@ -111,6 +115,8 @@
   var audioCtx = null, noiseBuf = null;
   var beatBtns = [];
   var lastTs = null, renderedBeat = -1, lastCssW = 0, lastTap = 0;
+  // Song sync: Salsa Serenade runs at 96 BPM; its first beat lands at 430 ms.
+  var SONG_BPM = 96, SONG_OFFSET_MS = 430, songOn = false, songBeatCount = -1;
 
   function lerp(a, b, t) { return a + (b - a) * t; }
   // Weight and feet land by 55% of the beat (ease-out), so every step arrives on its count.
@@ -197,7 +203,7 @@
     var R = ROLES[state.role];
     var n = state.beat;
     var prev = (n + 7) % 8;
-    var beatMs = 60000 / state.bpm;
+    var beatMs = 60000 / (songOn ? SONG_BPM : state.bpm);
     var p = state.playing ? Math.min(1, state.t / beatMs) : 1;
     var e = ease(p);
 
@@ -379,11 +385,35 @@
 
   function bindUI() {
     els.play.addEventListener('click', function () {
+      if (songOn) {
+        state.playing = !state.playing;
+        if (state.playing) { els.song.play(); } else { els.song.pause(); }
+        setPlayText();
+        return;
+      }
       state.playing = !state.playing;
       state.t = 0;
       setPlayText();
     });
+    els.songBtn.addEventListener('click', function () {
+      userGestured = true;
+      ensureAudio();
+      songOn = true;
+      songBeatCount = -1;
+      state.playing = true;
+      state.beat = 0;
+      state.t = 0;
+      els.song.currentTime = 0;
+      els.song.play();
+      setPlayText();
+    });
+    els.song.addEventListener('ended', function () {
+      songOn = false;
+      state.playing = false;
+      setPlayText();
+    });
     els.step.addEventListener('click', function () {
+      if (songOn) { songOn = false; els.song.pause(); }
       state.playing = false;
       setPlayText();
       state.t = 0;
@@ -423,7 +453,20 @@
     if (lastTs === null) lastTs = ts;
     var dt = Math.min(ts - lastTs, 100);
     lastTs = ts;
-    if (state.playing) {
+    if (songOn && !els.song.paused) {
+      // Follow the song's playback position so each beat lands on the music.
+      var sPos = els.song.currentTime * 1000 - SONG_OFFSET_MS;
+      if (sPos >= 0) {
+        var sBeat = 60000 / SONG_BPM;
+        var cnt = Math.floor(sPos / sBeat);
+        state.t = sPos - cnt * sBeat;
+        if (cnt !== songBeatCount) {
+          songBeatCount = cnt;
+          state.beat = cnt % 8;
+          clave(levelFor(state.beat));
+        }
+      }
+    } else if (state.playing) {
       state.t += dt;
       var beatMs = 60000 / state.bpm;
       while (state.t >= beatMs) {
