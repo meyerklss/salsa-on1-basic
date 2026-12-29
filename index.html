@@ -116,7 +116,7 @@
   var beatBtns = [];
   var lastTs = null, renderedBeat = -1, lastCssW = 0, lastTap = 0;
   // Song sync: Salsa Serenade runs at 96 BPM; its first beat lands at 430 ms.
-  var SONG_BPM = 192, SONG_OFFSET_MS = 904, songOn = false, songBeatCount = -1;
+  var SONG_BPM = 192, SONG_OFFSET_MS = 279, songOn = false, songBeatCount = -1;
 
   function lerp(a, b, t) { return a + (b - a) * t; }
   // Weight and feet land by 55% of the beat (ease-out), so every step arrives on its count.
@@ -456,15 +456,13 @@
     if (songOn && !els.song.paused) {
       // Follow the song's playback position so each beat lands on the music.
       var sPos = els.song.currentTime * 1000 - SONG_OFFSET_MS;
-      if (sPos >= 0) {
-        var sBeat = 60000 / SONG_BPM;
-        var cnt = Math.floor(sPos / sBeat);
-        state.t = sPos - cnt * sBeat;
-        if (cnt !== songBeatCount) {
-          songBeatCount = cnt;
-          state.beat = (cnt + 4) % 8;
-          clave(levelFor(state.beat));
-        }
+      var sBeat = 60000 / SONG_BPM;
+      var cnt = Math.floor(sPos / sBeat);
+      state.t = sPos - cnt * sBeat;
+      if (cnt !== songBeatCount) {
+        songBeatCount = cnt;
+        state.beat = ((cnt % 8) + 8) % 8;
+        clave(levelFor(state.beat));
       }
     } else if (state.playing) {
       state.t += dt;
