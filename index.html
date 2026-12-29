@@ -470,7 +470,7 @@
       state.t = sPos - cnt * sBeat;
       if (cnt !== songBeatCount) {
         songBeatCount = cnt;
-        state.beat = ((cnt % 8) + 8) % 8;
+        state.beat = ((cnt + 5) % 8 + 8) % 8;
         clave(levelFor(state.beat));
       }
     } else if (state.playing) {
