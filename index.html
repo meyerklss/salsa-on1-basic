@@ -30,10 +30,12 @@
   input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:18px; height:18px; border-radius:50%; background:var(--coral); border:none; margin-top:-7px; }
   input[type=range]::-moz-range-track { height:4px; background:var(--coral); border-radius:2px; }
   input[type=range]::-moz-range-thumb { width:18px; height:18px; border-radius:50%; background:var(--coral); border:none; }
-  .hint { color:#555; font-size:11px; padding:0 14px 12px; }
+  .hint { color:#d6d6d6; font-size:13px; line-height:1.5; padding:0 14px 12px; }
+  .directions { color:#f2f2f2; font-size:14px; line-height:1.6; padding:4px 14px 12px; }
+  .directions b { color:var(--coral); }
   .showui { position:fixed; right:14px; bottom:14px; display:none; background:#0c0c0c; border:1px solid var(--coral); color:var(--coral); border-radius:999px; padding:8px 14px; font-size:12px; letter-spacing:1px; }
   body.hideui { padding:0; }
-  body.hideui header, body.hideui .beats, body.hideui .controls, body.hideui .hint { display:none; }
+  body.hideui header, body.hideui .beats, body.hideui .controls, body.hideui .hint, body.hideui .directions { display:none; }
   body.hideui .app { border:none; border-radius:0; max-width:none; }
   body.hideui .showui { display:block; }
   @media (max-width:560px) { .beat { font-size:16px; padding:10px 0; } .bpm { margin-left:0; width:100%; } input[type=range] { flex:1; width:auto; } }
@@ -57,6 +59,12 @@
     <button id="hideBtn" type="button">Hide UI</button>
     <label class="bpm">Slide to change BPM <input type="range" id="bpm" min="60" max="180" value="100"> <span id="bpmVal">100</span></label>
   </div>
+  <div class="directions"><b>How to use:</b><br>
+    <b>Play song</b> starts the music and the steps follow the beat.<br>
+    <b>Pause</b> stops it. <b>Step</b> moves one count at a time.<br>
+    <b>Tap a number 1–8</b> to jump to that count.<br>
+    <b>Slide to change BPM</b> sets the speed yourself and stops the song.<br>
+    <b>Role</b> switches leader and follower. <b>Clave</b> turns the click sound on or off.</div>
   <div class="hint">Press H or double-tap the canvas to hide the UI.</div>
   <div class="hint">Music: "Salsa Serenade" by Justin Allan Arnold / IFNESS · licensed CC BY 4.0 · <a href="https://www.ifnessfreemusic.com" target="_blank" rel="noopener" style="color:inherit">ifnessfreemusic.com</a></div>
   <audio id="song" src="salsa-serenade.mp3" preload="auto"></audio>
