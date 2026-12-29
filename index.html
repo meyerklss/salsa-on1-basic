@@ -440,6 +440,7 @@
     els.hide.addEventListener('click', toggleHide);
     els.show.addEventListener('click', toggleHide);
     els.bpm.addEventListener('input', function () {
+      if (songOn) { songOn = false; els.song.pause(); state.playing = true; setPlayText(); }
       state.bpm = parseInt(els.bpm.value, 10) || 100;
       els.bpmVal.textContent = String(state.bpm);
     });
