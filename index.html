@@ -116,7 +116,7 @@
   var beatBtns = [];
   var lastTs = null, renderedBeat = -1, lastCssW = 0, lastTap = 0;
   // Song sync: Salsa Serenade runs at 96 BPM; its first beat lands at 430 ms.
-  var SONG_BPM = 96, SONG_OFFSET_MS = 430, songOn = false, songBeatCount = -1;
+  var SONG_BPM = 96, SONG_OFFSET_MS = 230, songOn = false, songBeatCount = -1;
 
   function lerp(a, b, t) { return a + (b - a) * t; }
   // Weight and feet land by 55% of the beat (ease-out), so every step arrives on its count.
