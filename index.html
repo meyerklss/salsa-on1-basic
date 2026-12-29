@@ -25,7 +25,11 @@
   button.on { border-color:var(--coral); color:var(--coral); }
   button:focus-visible, .beat:focus-visible, input:focus-visible { outline:2px solid var(--coral); outline-offset:2px; }
   .bpm { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px; margin-left:auto; }
-  input[type=range] { accent-color:var(--coral); width:140px; }
+  input[type=range] { -webkit-appearance:none; appearance:none; background:transparent; accent-color:var(--coral); width:140px; height:22px; margin:0; }
+  input[type=range]::-webkit-slider-runnable-track { height:4px; background:var(--coral); border-radius:2px; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:18px; height:18px; border-radius:50%; background:var(--coral); border:none; margin-top:-7px; }
+  input[type=range]::-moz-range-track { height:4px; background:var(--coral); border-radius:2px; }
+  input[type=range]::-moz-range-thumb { width:18px; height:18px; border-radius:50%; background:var(--coral); border:none; }
   .hint { color:#555; font-size:11px; padding:0 14px 12px; }
   .showui { position:fixed; right:14px; bottom:14px; display:none; background:#0c0c0c; border:1px solid var(--coral); color:var(--coral); border-radius:999px; padding:8px 14px; font-size:12px; letter-spacing:1px; }
   body.hideui { padding:0; }
@@ -50,7 +54,7 @@
     <button id="roleBtn" type="button">Role: Leader</button>
     <button id="audioBtn" type="button" class="on">Clave: On</button>
     <button id="hideBtn" type="button">Hide UI</button>
-    <label class="bpm">BPM <input type="range" id="bpm" min="60" max="180" value="100"> <span id="bpmVal">100</span></label>
+    <label class="bpm">Slide to change BPM <input type="range" id="bpm" min="60" max="180" value="100"> <span id="bpmVal">100</span></label>
   </div>
   <div class="hint">Press H or double-tap the canvas to hide the UI.</div>
 </div>
